@@ -10,8 +10,8 @@
  * startup (same pattern as setDispatcher / setConversionService).
  *
  * The WebSocket server is attached via attachTo(httpServer) after Orator
- * has started. All upgrades hitting /ws/operations are routed here; other
- * paths are left alone so the rest of the HTTP server is unaffected.
+ * has started. Upgrades hitting /ws/operations are routed here. Nothing else
+ * on the server takes upgrades, so an upgrade on any other path is closed.
  *
  * Message protocol (JSON, single line per message):
  *
@@ -85,7 +85,8 @@ class RetoldRemoteOperationBroadcaster extends libFableServiceProviderBase
 
 	/**
 	 * Attach the WebSocket server to a running Node http.Server instance.
-	 * We listen for 'upgrade' events and only accept upgrades for our path.
+	 * We listen for 'upgrade' events, accept upgrades for our path and close
+	 * every other upgrade socket.
 	 *
 	 * @param {http.Server} pHttpServer - The underlying Node HTTP server
 	 */
@@ -106,7 +107,10 @@ class RetoldRemoteOperationBroadcaster extends libFableServiceProviderBase
 
 			if (tmpPath !== WS_PATH)
 			{
-				// Not our path — leave the socket alone so other handlers can take it
+				// Nothing else on this server takes upgrades. Node has already handed the
+				// socket over with no timeout and no error handler, so close it here: left
+				// alone it stays open for good, and a client reset on it is an uncaught error.
+				pSocket.destroy();
 				return;
 			}
 
